@@ -1,0 +1,444 @@
+import streamlit as st
+import pandas as pd
+from datetime import datetime, time, date
+
+st.set_page_config(
+    page_title="Basta-HR Enterprise (Odoo Edition)",
+    page_icon="💜",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+st.markdown("""
+    <style>
+    /* تنسيقات عامة للاتجاه من اليمين لليسار للغة العربية */
+    .main {
+        text-align: right;
+        direction: rtl;
+    }
+    div[data-testid="stSidebarCollapseButton"] {
+        display: none;
+    }
+    /* تحسين شكل الأزرار والتبويبات بطابع Odoo */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        direction: rtl;
+    }
+    .stTabs [data-baseweb="tab"] {
+        height: 45px;
+        white-space: pre-wrap;
+        background-color: #f3f4f6;
+        border-radius: 6px 6px 0px 0px;
+        padding: 10px 16px;
+        font-weight: bold;
+        color: #374151;
+        border: 1px solid #e5e7eb;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #714B67 !important; /* لون أودو الرسمي */
+        color: white !important;
+        border-color: #714B67 !important;
+    }
+    /* تصميم الكروت الإحصائية */
+    .odoo-card {
+        background-color: #ffffff;
+        padding: 15px;
+        border-radius: 8px;
+        border-right: 5px solid #714B67;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        margin-bottom: 15px;
+    }
+    /* حاوية شاشة تسجيل الدخول */
+    .login-container {
+        background-color: #ffffff;
+        padding: 40px;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        border-top: 6px solid #714B67;
+        margin: auto;
+        max-width: 500px;
+        text-align: center;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+
+# بيانات الحساب الافتراضي للدخول (تستطيع تعديلها من هنا)
+ADMIN_EMAIL = "admin@basta.com"
+ADMIN_PASSWORD = "basta123"
+
+if not st.session_state.logged_in:
+    # توسيط نموذج تسجيل الدخول في منتصف الصفحة بذكاء
+    _, col_login, _ = st.columns([1, 2, 1])
+    with col_login:
+        st.markdown("<br><br>", unsafe_allow_html=True)
+        st.markdown(f"""
+        <div class="login-container">
+            <h1 style="color: #714B67; margin-bottom: 5px;">odoo</h1>
+            <h3 style="margin-top: 0; color: #374151;">بوابة تسجيل دخول Basta-HR</h3>
+            <p style="color: #6b7280; font-size: 14px;">يرجى إدخال بيانات الاعتماد للوصول إلى النظام</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        # نموذج إدخال البيانات المعتمد
+        with st.form("login_form"):
+            input_email = st.text_input("البريد الإلكتروني للعمل:", placeholder="example@basta.com")
+            input_password = st.text_input("كلمة المرور:", type="password", placeholder="••••••••")
+            submit_login = st.form_submit_button("تسجيل الدخول للمنصة")
+
+            if submit_login:
+                if input_email == ADMIN_EMAIL and input_password == ADMIN_PASSWORD:
+                    st.session_state.logged_in = True
+                    st.success("🎉 تم التحقق بنجاح! جاري تحويلك لوحة التحكم...")
+                    st.rerun()
+                else:
+                    st.error("❌ البريد الإلكتروني أو كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.")
+
+        # تلميح للمستخدم للتجربة
+        st.info(f"💡 للتجربة السريعة:\n\n* البريد: `{ADMIN_EMAIL}`\n* الباسورد: `{ADMIN_PASSWORD}`")
+    st.stop()  # إيقاف تحميل بقية النظام في حال عدم تسجيل الدخول
+
+if "departments" not in st.session_state:
+    st.session_state.departments = ["خدمة العملاء والمتابعة (Retention)", "الموارد البشرية", "الحسابات والمالية",
+                                    "التسويق والمبيعات"]
+
+if "employees" not in st.session_state:
+    st.session_state.employees = [
+        {
+            "كود الموظف": 101,
+            "الاسم الكامل": "أحمد محمد عبد الرحمن",
+            "القسم": "خدمة العملاء والمتابعة (Retention)",
+            "المسمى الوظيفي": "Retention Specialist",
+            "الراتب الأساسي": 6000,
+            "رصيد الإجازات المتبقي": 21,
+            "تاريخ التعيين": date(2025, 1, 15)
+        },
+        {
+            "كود الموظف": 102,
+            "الاسم الكامل": "سارة أحمد علي",
+            "القسم": "خدمة العملاء والمتابعة (Retention)",
+            "المسمى الوظيفي": "Team Leader",
+            "الراتب الأساسي": 8500,
+            "رصيد الإجازات المتبقي": 18,
+            "تاريخ التعيين": date(2024, 11, 1)
+        },
+        {
+            "كود الموظف": 103,
+            "الاسم الكامل": "خالد محمود الجمل",
+            "القسم": "الموارد البشرية",
+            "المسمى الوظيفي": "HR Generalist",
+            "الراتب الأساسي": 7000,
+            "رصيد الإجازات المتبقي": 20,
+            "تاريخ التعيين": date(2025, 3, 1)
+        }
+    ]
+
+if "attendance_logs" not in st.session_state:
+    st.session_state.attendance_logs = [
+        {"الاسم": "أحمد محمد عبد الرحمن", "التاريخ": date(2026, 6, 15), "الحضور الفعلي": time(9, 0),
+         "الانصراف الفعلي": time(17, 0), "ساعات العمل": 8.0}
+    ]
+
+if "leave_requests" not in st.session_state:
+    st.session_state.leave_requests = [
+        {"الاسم": "سارة أحمد علي", "نوع الإجازة": "إجازة سنوية", "تاريخ البدء": date(2026, 7, 1), "عدد الأيام": 3,
+         "الحالة": "مقبولة"}
+    ]
+
+if "recruitment_pipeline" not in st.session_state:
+    st.session_state.recruitment_pipeline = [
+        {"الاسم": "محمد علي سليمان", "الوظيفة المتقدم لها": "Retention Agent", "البريد الإلكتروني": "m.ali@example.com",
+         "المرحلة": "المقابلة الشخصية"},
+        {"الاسم": "نهى حسن يوسف", "الوظيفة المتقدم لها": "Retention Agent", "البريد الإلكتروني": "noha.h@example.com",
+         "المرحلة": "عرض العمل المالي"}
+    ]
+
+col_logo, col_title, col_logout = st.columns([1, 5, 1.5])
+with col_logo:
+    st.markdown("<h1 style='color: #714B67; margin:0;'>odoo</h1>", unsafe_allow_html=True)
+with col_title:
+    st.title("نظام Basta-HR Enterprise للموارد البشرية")
+    st.write(f"مرحباً بك! تم تسجيل الدخول كـ: **{ADMIN_EMAIL}**")
+with col_logout:
+    st.markdown("<br>", unsafe_allow_html=True)
+    if st.button("🚪 تسجيل الخروج"):
+        st.session_state.logged_in = False
+        st.success("تم تسجيل الخروج بنجاح!")
+        st.rerun()
+
+col_k1, col_k2, col_k3, col_k4 = st.columns(4)
+with col_k1:
+    st.markdown(f"""
+    <div class='odoo-card'>
+        <p style='margin:0; color:#6b7280; font-size:14px;'>إجمالي الموظفين</p>
+        <h2 style='margin:5px 0 0 0; color:#714B67;'>{len(st.session_state.employees)} موظف</h2>
+    </div>
+    """, unsafe_allow_html=True)
+with col_k2:
+    st.markdown(f"""
+    <div class='odoo-card'>
+        <p style='margin:0; color:#6b7280; font-size:14px;'>إجمالي الأقسام النشطة</p>
+        <h2 style='margin:5px 0 0 0; color:#714B67;'>{len(st.session_state.departments)} إدارات</h2>
+    </div>
+    """, unsafe_allow_html=True)
+with col_k3:
+    st.markdown(f"""
+    <div class='odoo-card'>
+        <p style='margin:0; color:#6b7280; font-size:14px;'>طلبات الإجازات المعلقة</p>
+        <h2 style='margin:5px 0 0 0; color:#eab308;'>{len([r for r in st.session_state.leave_requests if r['الحالة'] == 'قيد المراجعة'])} طلبات</h2>
+    </div>
+    """, unsafe_allow_html=True)
+with col_k4:
+    st.markdown(f"""
+    <div class='odoo-card'>
+        <p style='margin:0; color:#6b7280; font-size:14px;'>المرشحين في الـ Pipeline</p>
+        <h2 style='margin:5px 0 0 0; color:#06b6d4;'>{len(st.session_state.recruitment_pipeline)} مرشحين</h2>
+    </div>
+    """, unsafe_allow_html=True)
+
+st.markdown("---")
+
+tab_emp, tab_att, tab_leaves, tab_payroll, tab_recruitment = st.tabs([
+    "👥 الموظفون والعقود (Employees)",
+    "⏱️ الحضور والانصراف (Attendances)",
+    "🌴 طلبات الإجازات (Time Off)",
+    "💳 مسير الرواتب (Payroll)",
+    "🎯 التوظيف والتهيئة (Recruitment)"
+])
+
+with tab_emp:
+    st.header("👥 دليل الموظفين وعقود العمل")
+
+    with st.expander("➕ إضافة موظف جديد بالهيكل التنظيمي", expanded=False):
+        with st.form("new_employee_form"):
+            col_e1, col_e2 = st.columns(2)
+            with col_e1:
+                new_name = st.text_input("الاسم الثلاثي بالكامل:")
+                new_dep = st.selectbox("القسم أو الإدارة المخصصة:", st.session_state.departments)
+                new_role = st.text_input("المسمى الوظيفي:")
+            with col_e2:
+                new_salary = st.number_input("الراتب الأساسي التعاقدي (EGP):", min_value=1000, value=5000, step=500)
+                new_leaves = st.number_input("رصيد الإجازات السنوية الممنوح:", min_value=0, value=21)
+                new_date = st.date_input("تاريخ مباشرة العمل:")
+
+            submit_emp = st.form_submit_button("حفظ الموظف وتوليد العقد التلقائي")
+            if submit_emp:
+                if new_name and new_role:
+                    new_code = max([emp["كود الموظف"] for emp in st.session_state.employees]) + 1
+                    st.session_state.employees.append({
+                        "كود الموظف": new_code,
+                        "الاسم الكامل": new_name,
+                        "القسم": new_dep,
+                        "المسمى الوظيفي": new_role,
+                        "الراتب الأساسي": new_salary,
+                        "رصيد الإجازات المتبقي": new_leaves,
+                        "تاريخ التعيين": new_date
+                    })
+                    st.success(f"✅ تم إضافة الموظف {new_name} بنجاح وإعداد العقد الوظيفي بالراتب المتفق عليه!")
+                    st.rerun()
+                else:
+                    st.error("برجاء إدخال الاسم والمسمى الوظيفي.")
+
+    df_emp = pd.DataFrame(st.session_state.employees)
+    st.dataframe(df_emp, use_container_width=True)
+
+with tab_att:
+    st.header("⏱️ نظام تسجيل الحضور والانصراف الفعلي")
+    st.write("محاكاة لنظام تسجيل البصمة والوردية لحساب ساعات العمل الفعلية للموظفين.")
+
+    col_a1, col_a2 = st.columns([1, 2])
+    with col_a1:
+        st.subheader("تسجيل بصمة موظف")
+        with st.form("att_log_form"):
+            all_emp_names = [e["الاسم الكامل"] for e in st.session_state.employees]
+            att_name = st.selectbox("اسم الموظف الحاضر:", all_emp_names)
+            att_date = st.date_input("تاريخ الحضور:", date.today())
+            time_in = st.time_input("وقت البصمة (دخول):", time(9, 0))
+            time_out = st.time_input("وقت البصمة (خروج):", time(17, 0))
+
+            submit_att = st.form_submit_button("حفظ سجل البصمة الفعلي")
+            if submit_att:
+                dt_in = datetime.combine(datetime.min, time_in)
+                dt_out = datetime.combine(datetime.min, time_out)
+                working_hours = (dt_out - dt_in).total_seconds() / 3600.0
+
+                st.session_state.attendance_logs.append({
+                    "الاسم": att_name,
+                    "التاريخ": att_date,
+                    "الحضور الفعلي": time_in,
+                    "الانصراف الفعلي": time_out,
+                    "ساعات العمل": round(working_hours, 2)
+                })
+                st.success(f"💾 تم رصد البصمة لـ {att_name} بنجاح. الساعات المحتسبة: {round(working_hours, 2)} ساعة.")
+                st.rerun()
+
+    with col_a2:
+        st.subheader("دفتر الحضور والانصراف المعتمد اليوم")
+        df_att = pd.DataFrame(st.session_state.attendance_logs)
+        st.dataframe(df_att, use_container_width=True)
+
+with tab_leaves:
+    st.header("🌴 طلبات وتراخيص الإجازات")
+
+    col_l1, col_l2 = st.columns([1, 2])
+    with col_l1:
+        st.subheader("تقديم طلب إجازة جديد")
+        with st.form("leave_form"):
+            all_emp_names = [e["الاسم الكامل"] for e in st.session_state.employees]
+            leave_emp_name = st.selectbox("الموظف طالب الإجازة:", all_emp_names)
+            leave_type = st.selectbox("نوع الترخيص المطلوبة:", ["إجازة سنوية", "إجازة عارضة", "إجازة مرضية"])
+            start_date = st.date_input("تاريخ بدء الإجازة:", date.today())
+            num_days = st.number_input("عدد الأيام المطلوبة:", min_value=1, max_value=30, value=1)
+
+            submit_leave = st.form_submit_button("إرسال طلب الإجازة للمراجعة")
+            if submit_leave:
+                emp_record = next(e for e in st.session_state.employees if e["الاسم الكامل"] == leave_emp_name)
+                if emp_record["رصيد الإجازات المتبقي"] >= num_days:
+                    st.session_state.leave_requests.append({
+                        "الاسم": leave_emp_name,
+                        "نوع الإجازة": leave_type,
+                        "تاريخ البدء": start_date,
+                        "عدد الأيام": num_days,
+                        "الحالة": "قيد المراجعة"
+                    })
+                    st.success(f"📩 تم تسجيل الطلب لـ {leave_emp_name} وهو الآن قيد مراجعة الـ HR.")
+                    st.rerun()
+                else:
+                    st.error(f"❌ عذراً! الموظف يمتلك فقط {emp_record['رصيد الإجازات المتبقي']} أيام في رصيده.")
+
+    with col_l2:
+        st.subheader("مراجعة واعتماد طلبات الإجازات")
+
+        for idx, req in enumerate(st.session_state.leave_requests):
+            if req["الحالة"] == "قيد المراجعة":
+                st.warning(
+                    f"🚨 الموظف: {req['الاسم']} طالب {req['نوع الإجازة']} لعدد {req['عدد الأيام']} أيام ابتداءً من {req['تاريخ البدء']}.")
+                col_btn1, col_btn2 = st.columns(2)
+                with col_btn1:
+                    if st.button(f"موافقة على الطلب #{idx}", key=f"app_{idx}"):
+                        req["الحالة"] = "مقبولة"
+                        emp_record = next(e for e in st.session_state.employees if e["الاسم الكامل"] == req["الاسم"])
+                        emp_record["رصيد الإجازات المتبقي"] -= req["عدد الأيام"]
+                        st.success("تم الموافقة وتحديث الأرصدة تلقائياً!")
+                        st.rerun()
+                with col_btn2:
+                    if st.button(f"رفض الطلب #{idx}", key=f"rej_{idx}"):
+                        req["الحالة"] = "m_refused"
+                        st.error("تم رفض الإجازة بنجاح.")
+                        st.rerun()
+
+        df_leaves = pd.DataFrame(st.session_state.leave_requests)
+        st.dataframe(df_leaves, use_container_width=True)
+
+with tab_payroll:
+    st.header("💳 مسير الرواتب والمستحقات الشهرية")
+    st.write("حساب الرواتب بشكل ديناميكي بناءً على البيانات الأساسية وحساب الغياب والحضور الفعلي لكل موظف.")
+
+    selected_pay_emp = st.selectbox("اختر موظف لإعداد كشف الراتب التفصيلي (Payslip):",
+                                    [e["الاسم الكامل"] for e in st.session_state.employees])
+
+    emp_info = next(e for e in st.session_state.employees if e["الاسم الكامل"] == selected_pay_emp)
+    base_sal = emp_info["الراتب الأساسي"]
+    attendance_count = len([log for log in st.session_state.attendance_logs if log["الاسم"] == selected_pay_emp])
+
+    absence_deduction = 0
+    calculated_salary = base_sal
+    required_days = 22
+
+    if attendance_count < required_days:
+        missing_days = required_days - attendance_count
+        daily_rate = base_sal / 30.0
+        absence_deduction = round(missing_days * daily_rate, 2)
+        calculated_salary = round(base_sal - absence_deduction, 2)
+
+    st.markdown(f"""
+    <div style="background-color: #f8fafc; padding: 25px; border-radius: 12px; border: 1px solid #cbd5e1; max-width: 600px; margin: auto;">
+        <h3 style="color:#714B67; text-align:center; margin-bottom:20px;">قسيمة الراتب المعتمدة (Payslip)</h3>
+        <table style="width: 100%; border-collapse: collapse; text-align: right;">
+            <tr>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight:bold;">اسم الموظف:</td>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">{selected_pay_emp}</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight:bold;">الإدارة / القسم:</td>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">{emp_info['القسم']}</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight:bold;">الراتب الأساسي:</td>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; color:#16a34a;">{base_sal} EGP</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight:bold;">أيام الحضور المرصودة:</td>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">{attendance_count} يوم من {required_days}</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight:bold; color:#dc2626;">خصومات الغياب والتقصير:</td>
+                <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; color:#dc2626;">-{absence_deduction} EGP</td>
+            </tr>
+            <tr style="background-color:#f1f5f9; font-size:18px;">
+                <td style="padding: 15px; font-weight:bold; color:#714B67;">صافي الراتب المستحق:</td>
+                <td style="padding: 15px; font-weight:bold; color:#714B67;">{calculated_salary} EGP</td>
+            </tr>
+        </table>
+    </div>
+    """, unsafe_allow_html=True)
+
+with tab_recruitment:
+    st.header("🎯 نظام تعيين ومتابعة مراحل المرشحين")
+    st.write("إدارة خطط التوظيف وتعيين الموظفين الجدد ونقلهم مباشرة لقاعدة بيانات الموظفين بضغطة زر.")
+
+    col_r1, col_r2 = st.columns([1, 2])
+    with col_r1:
+        st.subheader("إضافة مرشح جديد للـ Pipeline")
+        with st.form("candidate_form", clear_on_submit=True):
+            cand_name = st.text_input("اسم المرشح بالكامل:")
+            cand_role = st.text_input("الوظيفة المتقدم إليها:")
+            cand_email = st.text_input("البريد الإلكتروني:")
+
+            submit_cand = st.form_submit_button("تسجيل المرشح الجديد")
+            if submit_cand:
+                if cand_name and cand_role:
+                    st.session_state.recruitment_pipeline.append({
+                        "الاسم": cand_name,
+                        "الوظيفة المتقدم لها": cand_role,
+                        "البريد الإلكتروني": cand_email,
+                        "المرحلة": "المقابلة الشخصية"
+                    })
+                    st.success(f"🎯 تم إضافة {cand_name} إلى مرحلة المقابلات بنجاح!")
+                    st.rerun()
+                else:
+                    st.error("برجاء إدخال البيانات المطلوبة.")
+
+    with col_r2:
+        st.subheader("تتبع خط أنابيب المرشحين (Recruitment Pipeline)")
+
+        for idx, cand in enumerate(st.session_state.recruitment_pipeline):
+            st.markdown(f"""
+            <div style="background-color:#ffffff; padding:15px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:10px;">
+                <h4 style="margin:0; color:#714B67;">{cand['الاسم']}</h4>
+                <p style="margin:5px 0; font-size:14px; color:#4b5563;">المسمى المستهدف: <b>{cand['الوظيفة المتقدم لها']}</b> | المرحلة الحالية: <span style="color:#0284c7; font-weight:bold;">{cand['المرحلة']}</span></p>
+            </div>
+            """, unsafe_allow_html=True)
+
+            if cand["المرحلة"] == "المقابلة الشخصية":
+                if st.button(f"ترقية لـ (عرض العمل المالي) #{idx}", key=f"promo_{idx}"):
+                    cand["المرحلة"] = "عرض العمل المالي"
+                    st.rerun()
+            elif cand["المرحلة"] == "عرض العمل المالي":
+                if st.button(f"توظيف ونقل لملفات الموظفين المعتمدين 🎉 #{idx}", key=f"hire_{idx}"):
+                    new_code = max([emp["كود الموظف"] for emp in st.session_state.employees]) + 1
+                    st.session_state.employees.append({
+                        "كود الموظف": new_code,
+                        "الاسم الكامل": cand["الاسم"],
+                        "القسم": "خدمة العملاء والمتابعة (Retention)",
+                        "المسمى الوظيفي": cand["الوظيفة المتقدم لها"],
+                        "الراتب الأساسي": 5000,
+                        "رصيد الإجازات المتبقي": 21,
+                        "تاريخ التعيين": date.today()
+                    })
+                    st.session_state.recruitment_pipeline.pop(idx)
+                    st.success(f"🥳 مبارك! تم توظيف {cand['الاسم']} وإضافته إلى الموظفين الرسميين وتفعيل ملفاته.")
+                    st.rerun()
+                    
